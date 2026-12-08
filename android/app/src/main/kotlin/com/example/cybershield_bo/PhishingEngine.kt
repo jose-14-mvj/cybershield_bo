@@ -123,9 +123,9 @@ object PhishingEngine {
                 urlDetectada = limpia,
                 puntaje = 50,
                 nivel = "sospechoso",
-                categoria = "Enlace inválido",
-                motivos = listOf("No parece una dirección web válida"),
-                recomendaciones = listOf("Verifica la dirección antes de abrirla.")
+                categoria = "Enlace invÃ¡lido",
+                motivos = listOf("No parece una direcciÃ³n web vÃ¡lida"),
+                recomendaciones = listOf("Verifica la direcciÃ³n antes de abrirla.")
             )
         }
 
@@ -167,7 +167,7 @@ object PhishingEngine {
                 nivel = "seguro",
                 categoria = "Sitio Verificado",
                 motivos = listOf("Pertenece a un sitio conocido y confiable ($host)"),
-                recomendaciones = listOf("Dominio legítimo verificado.")
+                recomendaciones = listOf("Dominio legÃ­timo verificado.")
             )
         }
 
@@ -191,19 +191,19 @@ object PhishingEngine {
         }
 
         val m = mutableListOf<String>()
-        if ((c["has_ip"] ?: 0.0) > 0) m += "Usa una dirección IP en lugar de un dominio"
-        if ((c["has_at"] ?: 0.0) > 0) m += "Contiene '@', técnica para ocultar el destino real"
+        if ((c["has_ip"] ?: 0.0) > 0) m += "Usa una direcciÃ³n IP en lugar de un dominio"
+        if ((c["has_at"] ?: 0.0) > 0) m += "Contiene '@', tÃ©cnica para ocultar el destino real"
         if ((c["is_shortener"] ?: 0.0) > 0) m += "Es un enlace acortado: oculta el destino real"
-        if ((c["num_keywords"] ?: 0.0) > 0) m += "Contiene palabras típicas de phishing (login, verify, bank...)"
+        if ((c["num_keywords"] ?: 0.0) > 0) m += "Contiene palabras tÃ­picas de phishing (login, verify, bank...)"
         if ((c["num_subdomains"] ?: 0.0) >= 3) m += "Tiene demasiados subdominios"
         if ((c["num_hyphens_host"] ?: 0.0) >= 2) m += "El dominio tiene varios guiones"
         if ((c["url_length"] ?: 0.0) > 75) m += "La URL es inusualmente larga"
 
         if (nivel == "seguro") {
-            m += "No se detectaron señales de phishing en el análisis ML"
+            m += "No se detectaron seÃ±ales de phishing en el anÃ¡lisis ML"
         } else {
-            m += "El dominio '$host' no está en la lista de sitios conocidos"
-            m += "El modelo ML detectó un patrón similar a sitios de phishing"
+            m += "El dominio '$host' no estÃ¡ en la lista de sitios conocidos"
+            m += "El modelo ML detectÃ³ un patrÃ³n similar a sitios de phishing"
         }
 
         val puntaje = (prob * 100.0).roundToInt().coerceIn(1, 99)
@@ -213,7 +213,7 @@ object PhishingEngine {
             else -> "Enlace Seguro"
         }
         val recs = when (nivel) {
-            "peligroso" -> listOf("No lo abras ni ingreses contraseñas o códigos.", "Elimina el mensaje.")
+            "peligroso" -> listOf("No lo abras ni ingreses contraseÃ±as o cÃ³digos.", "Elimina el mensaje.")
             "sospechoso" -> listOf("Verifica por un canal oficial antes de abrir este link.")
             else -> listOf("No se hallaron indicadores maliciosos en esta URL.")
         }
@@ -228,6 +228,17 @@ object PhishingEngine {
             recomendaciones = recs
         )
     }
+
+    fun aPlano(texto: String): String =
+        java.text.Normalizer.normalize(texto.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    fun normalizar(url: String): String = partir(url).second
+
+    fun hostDe(url: String): String = partir(url).first
 
     fun analizar(ctx: Context, texto: String, origen: String): ResultadoAnalisis {
         val enlaces = extraerEnlaces(texto)

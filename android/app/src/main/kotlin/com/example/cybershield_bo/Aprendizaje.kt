@@ -136,8 +136,22 @@ object Aprendizaje {
         if (pts > 25) pts = 25
         if (pts < -25) pts = -25
         if (abs(pts) < 8) return null
-        val txt = if (pts > 0) "🧠 Aprendido de tus reportes: se parece a mensajes que marcaste como estafa"
-        else "🧠 Aprendido de tus reportes: se parece a mensajes que marcaste como seguros"
+        val txt = if (pts > 0) "ðŸ§  Aprendido de tus reportes: se parece a mensajes que marcaste como estafa"
+        else "ðŸ§  Aprendido de tus reportes: se parece a mensajes que marcaste como seguros"
         return Pair(pts, txt)
+    }
+
+    fun esBloqueado(ctx: Context, host: String): Boolean {
+        val h = host.trim().lowercase().removePrefix("www.")
+        val sp = ctx.getSharedPreferences("cybershield_aprendizaje", Context.MODE_PRIVATE)
+        val set = sp.getStringSet("bloqueados", emptySet()) ?: emptySet()
+        return set.any { h == it || h.endsWith(".$it") }
+    }
+
+    fun esConfiable(ctx: Context, host: String): Boolean {
+        val h = host.trim().lowercase().removePrefix("www.")
+        val sp = ctx.getSharedPreferences("cybershield_aprendizaje", Context.MODE_PRIVATE)
+        val set = sp.getStringSet("confiables", emptySet()) ?: emptySet()
+        return set.any { h == it || h.endsWith(".$it") }
     }
 }
