@@ -1,9 +1,10 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/security_provider.dart';
 import 'scanner_screen.dart';
+import 'qr_screen.dart';
 import 'history_screen.dart';
 import 'simulator_screen.dart';
 
@@ -19,6 +20,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   final List<Widget> _screens = const [
     ScannerScreen(),
+    QrScreen(),
     HistoryScreen(),
     SimulatorScreen(),
   ];
@@ -27,6 +29,20 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final provider = context.watch<SecurityProvider>();
     final alerta = provider.alertaTiempoReal;
+    final sinPermiso = !kIsWeb && !provider.permisoNotificaciones;
+
+    Color colorEstado;
+    String textoEstado;
+    if (!provider.escudoActivo) {
+      colorEstado = AppTheme.textSecondary;
+      textoEstado = 'PAUSADO';
+    } else if (sinPermiso) {
+      colorEstado = AppTheme.neonAmber;
+      textoEstado = 'SIN PERMISO';
+    } else {
+      colorEstado = AppTheme.neonGreen;
+      textoEstado = 'PROTEGIDO';
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -44,44 +60,26 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
             const SizedBox(width: 10),
             const Expanded(
-              child: Text(
-                'CYBERSHIELD BO',
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text('CYBERSHIELD BO', overflow: TextOverflow.ellipsis),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: (provider.escudoActivo
-                        ? AppTheme.neonGreen
-                        : AppTheme.textSecondary)
-                    .withOpacity(0.15),
+                color: colorEstado.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: provider.escudoActivo
-                      ? AppTheme.neonGreen
-                      : AppTheme.textSecondary,
-                ),
+                border: Border.all(color: colorEstado),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.circle,
-                    size: 8,
-                    color: provider.escudoActivo
-                        ? AppTheme.neonGreen
-                        : AppTheme.textSecondary,
-                  ),
+                  Icon(Icons.circle, size: 8, color: colorEstado),
                   const SizedBox(width: 6),
                   Text(
-                    provider.escudoActivo ? '24/7 ACTIVO' : 'PAUSADO',
+                    textoEstado,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: provider.escudoActivo
-                          ? AppTheme.neonGreen
-                          : AppTheme.textSecondary,
+                      color: colorEstado,
                     ),
                   ),
                 ],
@@ -92,7 +90,7 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       body: Column(
         children: [
-          if (!kIsWeb && !provider.permisoNotificaciones)
+          if (sinPermiso)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -101,66 +99,64 @@ class _MainNavigationState extends State<MainNavigation> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppTheme.neonAmber),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.notifications_active,
-                      color: AppTheme.neonAmber, size: 22),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Activa el acceso a notificaciones para escanear WhatsApp y SMS en 2do plano.',
-                      style: TextStyle(fontSize: 11, color: Colors.white),
-                    ),
+                  const Text(
+                    'Para avisarte en tiempo real de estafas en WhatsApp, SMS y otras apps, activa el acceso a notificaciones.',
+                    style: TextStyle(fontSize: 11, color: Colors.white),
                   ),
-                  TextButton(
-                    onPressed: provider.solicitarPermisoNotificaciones,
-                    child: const Text(
-                      'ACTIVAR',
-                      style: TextStyle(
-                        color: AppTheme.neonAmber,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: provider.solicitarPermisoNotificaciones,
+                        child: const Text('ACTIVAR',
+                            style: TextStyle(
+                                color: AppTheme.neonAmber,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11)),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: provider.abrirAjustesApp,
+                        child: const Text('¿BLOQUEADO? AJUSTES DE LA APP',
+                            style: TextStyle(
+                                color: AppTheme.textSecondary, fontSize: 10)),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             decoration: BoxDecoration(
               color: AppTheme.bgCardLight,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: (provider.escudoActivo
-                        ? AppTheme.neonGreen
-                        : Colors.white24)
-                    .withOpacity(0.4),
-              ),
+              border: Border.all(color: colorEstado.withOpacity(0.4)),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.radar_rounded,
-                  size: 18,
-                  color: provider.escudoActivo
-                      ? AppTheme.neonGreen
-                      : AppTheme.textSecondary,
-                ),
+                Icon(Icons.radar_rounded, size: 18, color: colorEstado),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     provider.escudoActivo
-                        ? 'Escudo 2do plano activo • Ciclos: ${provider.paquetesInspeccionados}'
-                        : 'Protección automática en segundo plano desactivada',
+                        ? 'Escudo activo • Notificaciones revisadas: ${provider.notificacionesRevisadas}'
+                        : 'Protección automática desactivada',
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.textPrimary,
-                    ),
+                        fontSize: 11, color: AppTheme.textPrimary),
                   ),
                 ),
+                if (!kIsWeb)
+                  TextButton(
+                    onPressed: provider.probarAlerta,
+                    child: const Text('PROBAR',
+                        style: TextStyle(
+                            color: AppTheme.neonCyan,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold)),
+                  ),
                 SizedBox(
                   height: 24,
                   child: Switch(
@@ -172,7 +168,6 @@ class _MainNavigationState extends State<MainNavigation> {
               ],
             ),
           ),
-
           if (alerta != null)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -183,6 +178,7 @@ class _MainNavigationState extends State<MainNavigation> {
                 border: Border.all(color: AppTheme.neonRed, width: 1.5),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(Icons.gpp_bad_rounded,
                       color: AppTheme.neonRed, size: 28),
@@ -192,7 +188,7 @@ class _MainNavigationState extends State<MainNavigation> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'INTERCEPTADO (${alerta.puntajeRiesgo}% RIESGO)',
+                          '${alerta.categoria.toUpperCase()} (${alerta.puntajeRiesgo}%)',
                           style: const TextStyle(
                             color: AppTheme.neonRed,
                             fontWeight: FontWeight.bold,
@@ -205,10 +201,21 @@ class _MainNavigationState extends State<MainNavigation> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                          ),
+                              color: Colors.white, fontSize: 12),
                         ),
+                        const SizedBox(height: 4),
+                        ...alerta.motivosIA.take(3).map(
+                              (m) => Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(
+                                  m,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white70, fontSize: 11),
+                                ),
+                              ),
+                            ),
                       ],
                     ),
                   ),
@@ -220,29 +227,26 @@ class _MainNavigationState extends State<MainNavigation> {
                 ],
               ),
             ),
-
           Expanded(child: _screens[_currentIndex]),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
         currentIndex: _currentIndex,
         backgroundColor: AppTheme.bgCard,
         selectedItemColor: AppTheme.neonCyan,
         unselectedItemColor: AppTheme.textSecondary,
+        selectedFontSize: 11,
+        unselectedFontSize: 11,
         onTap: (index) => setState(() => _currentIndex = index),
         items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.radar), label: 'Escáner IA'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.radar),
-            label: 'Escáner IA',
-          ),
+              icon: Icon(Icons.qr_code_scanner), label: 'Escáner QR'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.history_edu),
-            label: 'Bitácora',
-          ),
+              icon: Icon(Icons.history_edu), label: 'Bitácora'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.psychology_alt),
-            label: 'Simulador BO',
-          ),
+              icon: Icon(Icons.psychology_alt), label: 'Simulador'),
         ],
       ),
     );

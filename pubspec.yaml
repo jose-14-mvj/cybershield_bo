@@ -1,4 +1,4 @@
-﻿name: cybershield_bo
+name: cybershield_bo
 description: Sistema Anti-Phishing con IA contextualizado a Bolivia.
 publish_to: 'none'
 version: 1.0.0+1
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  mobile_scanner: ^7.5.0
   provider: ^6.1.2
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.0

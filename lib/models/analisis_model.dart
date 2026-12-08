@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 enum NivelRiesgo { seguro, sospechoso, peligroso }
 
@@ -11,6 +11,8 @@ class AnalisisModel {
   final List<String> motivosIA;
   final DateTime fecha;
   final String tipoEntrada;
+  final String categoria;
+  final List<String> recomendaciones;
 
   AnalisisModel({
     required this.id,
@@ -21,6 +23,8 @@ class AnalisisModel {
     required this.motivosIA,
     required this.fecha,
     required this.tipoEntrada,
+    this.categoria = 'Sin clasificar',
+    this.recomendaciones = const [],
   });
 
   Map<String, dynamic> toMap() {
@@ -33,22 +37,45 @@ class AnalisisModel {
       'motivosIA': motivosIA,
       'fecha': fecha.toIso8601String(),
       'tipoEntrada': tipoEntrada,
+      'categoria': categoria,
+      'recomendaciones': recomendaciones,
     };
   }
 
+  static NivelRiesgo _nivelDe(dynamic v) => NivelRiesgo.values.firstWhere(
+        (e) => e.name == v,
+        orElse: () => NivelRiesgo.sospechoso,
+      );
+
   factory AnalisisModel.fromMap(Map<String, dynamic> map) {
     return AnalisisModel(
-      id: map['id'],
-      entradaOriginal: map['entradaOriginal'],
-      urlDetectada: map['urlDetectada'] ?? '',
-      puntajeRiesgo: map['puntajeRiesgo'],
-      nivel: NivelRiesgo.values.firstWhere(
-        (e) => e.name == map['nivel'],
-        orElse: () => NivelRiesgo.sospechoso,
-      ),
-      motivosIA: List<String>.from(map['motivosIA']),
-      fecha: DateTime.parse(map['fecha']),
-      tipoEntrada: map['tipoEntrada'] ?? 'URL',
+      id: map['id'].toString(),
+      entradaOriginal: map['entradaOriginal']?.toString() ?? '',
+      urlDetectada: map['urlDetectada']?.toString() ?? '',
+      puntajeRiesgo: (map['puntajeRiesgo'] as num?)?.toInt() ?? 0,
+      nivel: _nivelDe(map['nivel']),
+      motivosIA: List<String>.from(map['motivosIA'] ?? const []),
+      fecha: DateTime.tryParse(map['fecha']?.toString() ?? '') ?? DateTime.now(),
+      tipoEntrada: map['tipoEntrada']?.toString() ?? 'URL',
+      categoria: map['categoria']?.toString() ?? 'Sin clasificar',
+      recomendaciones: List<String>.from(map['recomendaciones'] ?? const []),
+    );
+  }
+
+  /// Registro que llega desde el servicio nativo de notificaciones (Kotlin).
+  factory AnalisisModel.fromNative(Map<String, dynamic> map) {
+    final ms = (map['fechaMs'] as num?)?.toInt();
+    return AnalisisModel(
+      id: map['id'].toString(),
+      entradaOriginal: map['entradaOriginal']?.toString() ?? '',
+      urlDetectada: map['urlDetectada']?.toString() ?? '',
+      puntajeRiesgo: (map['puntajeRiesgo'] as num?)?.toInt() ?? 0,
+      nivel: _nivelDe(map['nivel']),
+      motivosIA: List<String>.from(map['motivosIA'] ?? const []),
+      fecha: ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : DateTime.now(),
+      tipoEntrada: map['tipoEntrada']?.toString() ?? 'Notificación',
+      categoria: map['categoria']?.toString() ?? 'Sin clasificar',
+      recomendaciones: List<String>.from(map['recomendaciones'] ?? const []),
     );
   }
 

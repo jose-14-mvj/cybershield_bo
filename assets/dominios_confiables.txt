@@ -1,12 +1,15 @@
-﻿bnb.com.bo
+bnb.com.bo
 bancomercantil.com.bo
+bmsc.com.bo
 bcp.com.bo
 bancounion.com.bo
 bancofie.com.bo
 bancolosol.com.bo
+bancosol.com.bo
 bancoganadero.com.bo
 bancoeco.com.bo
 tigo.com.bo
+tigomoney.com.bo
 entel.bo
 viva.com.bo
 gob.bo
@@ -16,6 +19,8 @@ att.gob.bo
 bloquealaestafa.att.gob.bo
 aduana.gob.bo
 asfi.gob.bo
+whatsapp.com
+wa.me
+facebook.com
 google.com
 microsoft.com
-whatsapp.com

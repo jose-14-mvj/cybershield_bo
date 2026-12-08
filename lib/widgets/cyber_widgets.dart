@@ -1,6 +1,9 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../models/analisis_model.dart';
+import '../providers/security_provider.dart';
+import '../services/phishing_ai_service.dart';
 
 class CyberContainer extends StatelessWidget {
   final Widget child;
@@ -37,8 +40,13 @@ class CyberContainer extends StatelessWidget {
 
 class RiskGaugeWidget extends StatelessWidget {
   final AnalisisModel analisis;
+  final bool mostrarFeedback;
 
-  const RiskGaugeWidget({super.key, required this.analisis});
+  const RiskGaugeWidget({
+    super.key,
+    required this.analisis,
+    this.mostrarFeedback = true,
+  });
 
   Color get _color {
     switch (analisis.nivel) {
@@ -73,8 +81,24 @@ class RiskGaugeWidget extends StatelessWidget {
     }
   }
 
+  Future<void> _feedback(BuildContext context, bool esEstafa) async {
+    final provider = context.read<SecurityProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await provider.marcarFeedback(analisis, esEstafa);
+    messenger.showSnackBar(SnackBar(
+      content: Text(ok
+          ? (esEstafa
+              ? 'Aprendido: este dominio se marcará como estafa'
+              : 'Aprendido: este dominio se marcará como seguro')
+          : 'No se pudo registrar el dominio'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final puedeEnsenar =
+        mostrarFeedback && PhishingAIService.esHostValido(analisis.urlDetectada);
+
     return CyberContainer(
       borderColor: _color,
       child: Column(
@@ -127,7 +151,16 @@ class RiskGaugeWidget extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
+                    Text(
+                      analisis.categoria,
+                      style: TextStyle(
+                        color: _color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     Text(
                       'Objetivo: ${analisis.urlDetectada}',
                       maxLines: 2,
@@ -144,7 +177,7 @@ class RiskGaugeWidget extends StatelessWidget {
           ),
           const Divider(color: Colors.white12, height: 24),
           const Text(
-            'DIAGNÓSTICO DEL MOTOR IA (MODELO BO-2026):',
+            'POR QUÉ ES RIESGOSO (MOTOR IA BO-2026):',
             style: TextStyle(
               color: AppTheme.neonCyan,
               fontSize: 11,
@@ -155,25 +188,76 @@ class RiskGaugeWidget extends StatelessWidget {
           const SizedBox(height: 8),
           ...analisis.motivosIA.map(
             (motivo) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.bolt, color: _color, size: 16),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      motivo,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Text(
+                motivo,
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 13,
+                  height: 1.3,
+                ),
               ),
             ),
           ),
+          if (analisis.recomendaciones.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'QUÉ HACER AHORA:',
+              style: TextStyle(
+                color: AppTheme.neonPurple,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ...analisis.recomendaciones.map(
+              (r) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '👉 $r',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12.5,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (puedeEnsenar) ...[
+            const Divider(color: Colors.white12, height: 22),
+            const Text(
+              '¿La IA se equivocó? Enséñale:',
+              style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.neonRed,
+                      side: const BorderSide(color: AppTheme.neonRed),
+                    ),
+                    onPressed: () => _feedback(context, true),
+                    child: const Text('ES ESTAFA', style: TextStyle(fontSize: 11)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.neonGreen,
+                      side: const BorderSide(color: AppTheme.neonGreen),
+                    ),
+                    onPressed: () => _feedback(context, false),
+                    child: const Text('ES SEGURO', style: TextStyle(fontSize: 11)),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
