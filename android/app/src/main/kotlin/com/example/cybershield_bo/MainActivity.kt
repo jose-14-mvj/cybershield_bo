@@ -42,6 +42,16 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "obtenerEstado" -> result.success(AlertNotifier.obtenerEstado(this))
+                "obtenerAprendizaje" -> result.success(Aprendizaje.exportarJson(this))
+                "aprender" -> {
+                    Aprendizaje.aprender(
+                        this,
+                        call.argument<String>("texto") ?: "",
+                        call.argument<String>("url") ?: "",
+                        call.argument<Boolean>("esEstafa") ?: true
+                    )
+                    result.success(true)
+                }
                 "setEscudo" -> {
                     AlertNotifier.setEscudo(this, call.argument<Boolean>("activo") ?: true)
                     result.success(true)

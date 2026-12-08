@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show log;
 import 'package:flutter/services.dart';
 import '../models/analisis_model.dart';
 
@@ -53,6 +54,33 @@ class PhishingAIService {
   /// Dominios que el usuario enseñó a la IA con los botones "Es estafa / Es seguro".
   static Set<String> dominiosMalos = {};
   static Set<String> dominiosBuenos = {};
+
+  // Modelo aprendido en el dispositivo (lo escribe el lado nativo, aquí solo se lee).
+  static Map<String, List<int>> tokensAprendidos = {};
+  static int nEscAprendido = 0;
+  static int nSegAprendido = 0;
+  static int get ejemplosAprendidos => nEscAprendido + nSegAprendido;
+  static const Set<String> _stop = {
+    'que', 'los', 'las', 'por', 'con', 'una', 'del', 'sus', 'para', 'este',
+    'esta', 'como', 'pero', 'mas', 'muy', 'http', 'https', 'www', 'com'
+  };
+
+  static void cargarAprendizaje(String jsonStr) {
+    try {
+      final j = json.decode(jsonStr) as Map<String, dynamic>;
+      nEscAprendido = (j['nEsc'] as num?)?.toInt() ?? 0;
+      nSegAprendido = (j['nSeg'] as num?)?.toInt() ?? 0;
+      dominiosMalos = List<String>.from(j['malos'] ?? const []).toSet();
+      dominiosBuenos = List<String>.from(j['buenos'] ?? const []).toSet();
+      final t = <String, List<int>>{};
+      final tk = (j['tokens'] as Map?) ?? {};
+      tk.forEach((k, v) {
+        final l = v as List;
+        t[k.toString()] = [(l[0] as num).toInt(), (l[1] as num).toInt()];
+      });
+      tokensAprendidos = t;
+    } catch (_) {}
+  }
 
   bool _cargado = false;
   int _umbralSospechoso = 30;
@@ -159,6 +187,46 @@ class PhishingAIService {
       }
     }
     return dp[b.length];
+  }
+
+  Set<String> _tokensDe(String texto) {
+    final plano = _aPlano(_normalizar(texto));
+    final out = <String>{};
+    for (final t in plano.trim().split(' ')) {
+      if (t.length < 3 || t.length > 20) continue;
+      if (RegExp(r'^\d+$').hasMatch(t)) continue;
+      if (_stop.contains(t)) continue;
+      out.add(t);
+    }
+    return out;
+  }
+
+  _Motivo? _motivoAprendido(String texto) {
+    if (nEscAprendido < 2 || nSegAprendido < 2) return null;
+    final vals = <double>[];
+    for (final t in _tokensDe(texto)) {
+      final c = tokensAprendidos[t];
+      if (c == null || c[0] + c[1] < 2) continue;
+      final pe = (c[0] + 1.0) / (nEscAprendido + 2.0);
+      final ps = (c[1] + 1.0) / (nSegAprendido + 2.0);
+      vals.add(log(pe / ps));
+    }
+    if (vals.isEmpty) return null;
+    vals.sort((a, b) => b.abs().compareTo(a.abs()));
+    var suma = 0.0;
+    for (final v in vals.take(10)) {
+      suma += v;
+    }
+    var pts = (suma * 4).round();
+    if (pts > 25) pts = 25;
+    if (pts < -25) pts = -25;
+    if (pts.abs() < 8) return null;
+    return _Motivo(
+      pts,
+      pts > 0
+          ? '🧠 Aprendido de tus reportes: se parece a mensajes que marcaste como estafa'
+          : '🧠 Aprendido de tus reportes: se parece a mensajes que marcaste como seguros',
+    );
   }
 
   int _cl(int v) => v < 0 ? 0 : (v > 100 ? 100 : v);
@@ -419,6 +487,11 @@ class PhishingAIService {
     if (urls.isEmpty && activas.length >= 3) {
       score += 10;
       motivos.add(_Motivo(10, '🟡 Varias tácticas de engaño juntas en un solo mensaje'));
+    }
+    final ap = _motivoAprendido(limpio);
+    if (ap != null) {
+      score += ap.pts;
+      motivos.add(ap);
     }
     if (hayOficial && !urlRiesgosa && score > 0) score = score - 35;
     score = _cl(score);

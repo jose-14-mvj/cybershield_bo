@@ -28,6 +28,17 @@ object AlertNotifier {
         }
     }
 
+    private fun accion(ctx: Context, r: ResultadoAnalisis, nid: Int, esEstafa: Boolean): PendingIntent {
+        val i = Intent(ctx, FeedbackReceiver::class.java)
+        i.action = if (esEstafa) "cybershield.FB_ESTAFA" else "cybershield.FB_SEGURO"
+        i.putExtra("esEstafa", esEstafa)
+        i.putExtra("texto", r.entradaOriginal.take(1500))
+        i.putExtra("url", r.urlDetectada)
+        i.putExtra("nid", nid)
+        val code = (nid % 1000000000) * 2 + (if (esEstafa) 0 else 1)
+        return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
     fun lanzar(ctx: Context, r: ResultadoAnalisis, origen: String) {
         crearCanal(ctx)
         val intent = Intent(ctx, MainActivity::class.java)
@@ -37,6 +48,9 @@ object AlertNotifier {
         else "⚠️ Mensaje sospechoso (${r.puntaje}%) en $origen"
         val top = r.motivos.filter { !it.startsWith("✅") }.take(4)
         val corto = if (top.isNotEmpty()) top[0] else r.categoria
+        val nid = (System.currentTimeMillis() % 2000000000L).toInt()
+        val accionEstafa = accion(ctx, r, nid, true)
+        val accionSeguro = accion(ctx, r, nid, false)
         val sb = StringBuilder()
         sb.append(r.categoria).append("\n")
         for (m in top) sb.append(m).append("\n")
@@ -51,10 +65,12 @@ object AlertNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
+            .addAction(0, "🚫 Es estafa", accionEstafa)
+            .addAction(0, "✅ No lo es", accionSeguro)
             .setContentIntent(pi)
             .build()
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify((System.currentTimeMillis() % 2000000000L).toInt(), notif)
+        nm.notify(nid, notif)
     }
 
     @Synchronized

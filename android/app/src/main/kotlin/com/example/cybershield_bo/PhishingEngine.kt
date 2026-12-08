@@ -89,12 +89,12 @@ object PhishingEngine {
         return (sp.getString(clave, "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
     }
 
-    private fun normalizar(s: String): String {
+    fun normalizar(s: String): String {
         val n = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
         return n.replace(Regex("\\p{Mn}+"), "")
     }
 
-    private fun aPlano(norm: String): String = " " + norm.replace(Regex("[^a-z0-9]+"), " ") + " "
+    fun aPlano(norm: String): String = " " + norm.replace(Regex("[^a-z0-9]+"), " ") + " "
 
     private fun buscar(plano: String, patrones: List<String>): String? {
         for (p in patrones) {
@@ -141,6 +141,8 @@ object PhishingEngine {
         if (host.startsWith("www.")) host = host.substring(4)
         return Partes(esquema, host, tieneArroba, puerto, ruta)
     }
+
+    fun hostDe(url: String): String = partir(url).host
 
     private fun leet(s: String): String {
         val sb = StringBuilder()
@@ -290,8 +292,9 @@ object PhishingEngine {
 
     fun analizar(ctx: Context, texto: String, tipo: String): ResultadoAnalisis {
         cargar(ctx)
-        val malos = aprendidos(ctx, "flutter.dominios_malos")
-        val buenos = aprendidos(ctx, "flutter.dominios_buenos")
+        val modeloAp = Aprendizaje.cargar(ctx)
+        val malos: Set<String> = modeloAp.malos
+        val buenos: Set<String> = modeloAp.buenos
         val limpio = texto.trim()
         val plano = aPlano(normalizar(limpio))
         var score = 0
@@ -339,6 +342,11 @@ object PhishingEngine {
         if (urls.isEmpty() && activas.size >= 3) {
             score += 10
             motivos.add(Pair(10, "🟡 Varias tácticas de engaño juntas en un solo mensaje"))
+        }
+        val ap = Aprendizaje.puntos(ctx, limpio)
+        if (ap != null) {
+            score += ap.first
+            motivos.add(Pair(ap.first, ap.second))
         }
         if (hayOficial && !urlRiesgosa && score > 0) score = maxOf(0, score - 35)
         score = score.coerceIn(0, 100)

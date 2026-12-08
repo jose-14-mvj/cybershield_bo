@@ -29,6 +29,7 @@ class SecurityProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get permisoNotificaciones => _permisoNotificaciones;
   int get notificacionesRevisadas => _notificacionesRevisadas;
   int get totalEscaneos => _historial.length;
+  int get ejemplosAprendidos => PhishingAIService.ejemplosAprendidos;
   int get amenazasBloqueadas =>
       _historial.where((e) => e.nivel != NivelRiesgo.seguro).length;
 
@@ -101,6 +102,7 @@ class SecurityProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> sincronizarNativo() async {
     if (kIsWeb) return;
     try {
+      await _cargarAprendizajeNativo();
       final res = await _canal.invokeMethod<Map>('obtenerEstado');
       if (res == null) return;
       _notificacionesRevisadas =
@@ -172,6 +174,19 @@ class SecurityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> marcarFeedback(AnalisisModel a, bool esEstafa) async {
+    if (!kIsWeb) {
+      try {
+        await _canal.invokeMethod('aprender', {
+          'texto': a.entradaOriginal,
+          'url': a.urlDetectada,
+          'esEstafa': esEstafa,
+        });
+        await _cargarAprendizajeNativo();
+        return await _reanalizar(a);
+      } catch (_) {
+        return false;
+      }
+    }
     final host = PhishingAIService.hostDe(a.urlDetectada);
     if (host.isEmpty) return false;
     final malos = {...PhishingAIService.dominiosMalos};
@@ -211,6 +226,36 @@ class SecurityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ---------- historial ----------
+  Future<void> _cargarAprendizajeNativo() async {
+    if (kIsWeb) return;
+    try {
+      final s = await _canal.invokeMethod<String>('obtenerAprendizaje');
+      if (s != null) PhishingAIService.cargarAprendizaje(s);
+    } catch (_) {}
+  }
+
+  Future<bool> _reanalizar(AnalisisModel a) async {
+    final n = await _ai.analizarEntrada(a.entradaOriginal, a.tipoEntrada);
+    final actualizado = AnalisisModel(
+      id: a.id,
+      entradaOriginal: n.entradaOriginal,
+      urlDetectada: n.urlDetectada,
+      puntajeRiesgo: n.puntajeRiesgo,
+      nivel: n.nivel,
+      motivosIA: n.motivosIA,
+      fecha: a.fecha,
+      tipoEntrada: a.tipoEntrada,
+      categoria: n.categoria,
+      recomendaciones: n.recomendaciones,
+    );
+    final i = _historial.indexWhere((e) => e.id == a.id);
+    if (i >= 0) _historial[i] = actualizado;
+    if (_ultimoAnalisis?.id == a.id) _ultimoAnalisis = actualizado;
+    await _guardarHistorial();
+    notifyListeners();
+    return true;
+  }
+
   Future<void> cargarHistorial() async {
     final prefs = await SharedPreferences.getInstance();
     final lista = prefs.getStringList('historial_cybershield') ?? [];
