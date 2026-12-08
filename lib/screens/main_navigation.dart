@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/security_provider.dart';
@@ -91,7 +92,41 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       body: Column(
         children: [
-          // Barra de estado del servicio en segundo plano
+          if (!kIsWeb && !provider.permisoNotificaciones)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.neonAmber.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.neonAmber),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_active,
+                      color: AppTheme.neonAmber, size: 22),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Activa el acceso a notificaciones para escanear WhatsApp y SMS en 2do plano.',
+                      style: TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: provider.solicitarPermisoNotificaciones,
+                    child: const Text(
+                      'ACTIVAR',
+                      style: TextStyle(
+                        color: AppTheme.neonAmber,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -118,7 +153,7 @@ class _MainNavigationState extends State<MainNavigation> {
                 Expanded(
                   child: Text(
                     provider.escudoActivo
-                        ? 'Escudo en 2do plano activo • Ciclos: ${provider.paquetesInspeccionados}'
+                        ? 'Escudo 2do plano activo • Ciclos: ${provider.paquetesInspeccionados}'
                         : 'Protección automática en segundo plano desactivada',
                     style: const TextStyle(
                       fontSize: 11,
@@ -138,7 +173,6 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ),
 
-          // Alerta emergente si interceptó phishing en segundo plano
           if (alerta != null)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -158,7 +192,7 @@ class _MainNavigationState extends State<MainNavigation> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'INTERCEPTADO EN 2DO PLANO (${alerta.puntajeRiesgo}% RIESGO)',
+                          'INTERCEPTADO (${alerta.puntajeRiesgo}% RIESGO)',
                           style: const TextStyle(
                             color: AppTheme.neonRed,
                             fontWeight: FontWeight.bold,

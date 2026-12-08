@@ -1,17 +1,21 @@
 ﻿import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/analisis_model.dart';
 import '../services/phishing_ai_service.dart';
 
 class SecurityProvider extends ChangeNotifier {
+  static const MethodChannel _notifChannel =
+      MethodChannel('cybershield_bo/notifications');
+
   final PhishingAIService _aiService = PhishingAIService();
   List<AnalisisModel> _historial = [];
   AnalisisModel? _ultimoAnalisis;
   AnalisisModel? _alertaTiempoReal;
   bool _escaneando = false;
   bool _escudoActivo = true;
+  bool _permisoNotificaciones = false;
   String _ultimoPortapapeles = '';
   int _paquetesInspeccionados = 0;
   Timer? _daemonTimer;
@@ -21,6 +25,7 @@ class SecurityProvider extends ChangeNotifier {
   AnalisisModel? get alertaTiempoReal => _alertaTiempoReal;
   bool get escaneando => _escaneando;
   bool get escudoActivo => _escudoActivo;
+  bool get permisoNotificaciones => _permisoNotificaciones;
   int get paquetesInspeccionados => _paquetesInspeccionados;
 
   int get totalEscaneos => _historial.length;
@@ -29,7 +34,60 @@ class SecurityProvider extends ChangeNotifier {
 
   SecurityProvider() {
     cargarHistorial();
+    configurarCanalNativo();
     iniciarEscudoSegundoPlano();
+  }
+
+  Future<void> configurarCanalNativo() async {
+    if (kIsWeb) return;
+    _notifChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onNotificacionInterceptada') {
+        final map = Map<String, dynamic>.from(call.arguments);
+        final nivelStr = map['nivel']?.toString() ?? 'sospechoso';
+        final nivel = NivelRiesgo.values.firstWhere(
+          (e) => e.name == nivelStr,
+          orElse: () => NivelRiesgo.sospechoso,
+        );
+
+        final modelo = AnalisisModel(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          entradaOriginal: map['entradaOriginal']?.toString() ?? '',
+          urlDetectada: map['urlDetectada']?.toString() ?? '',
+          puntajeRiesgo: (map['puntajeRiesgo'] as num?)?.toInt() ?? 0,
+          nivel: nivel,
+          motivosIA: List<String>.from(map['motivosIA'] ?? []),
+          fecha: DateTime.now(),
+          tipoEntrada: map['tipoEntrada']?.toString() ?? 'Notificación Push',
+        );
+
+        _ultimoAnalisis = modelo;
+        _historial.insert(0, modelo);
+        if (modelo.nivel != NivelRiesgo.seguro) {
+          _alertaTiempoReal = modelo;
+        }
+        await _guardarHistorial();
+        notifyListeners();
+      }
+    });
+
+    await verificarPermisoNotificaciones();
+  }
+
+  Future<void> verificarPermisoNotificaciones() async {
+    if (kIsWeb) return;
+    try {
+      final granted =
+          await _notifChannel.invokeMethod<bool>('tienePermisoListener');
+      _permisoNotificaciones = granted ?? false;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> solicitarPermisoNotificaciones() async {
+    if (kIsWeb) return;
+    try {
+      await _notifChannel.invokeMethod('abrirAjustesListener');
+    } catch (_) {}
   }
 
   void iniciarEscudoSegundoPlano() {
@@ -37,6 +95,9 @@ class SecurityProvider extends ChangeNotifier {
     _daemonTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (!_escudoActivo || _escaneando) return;
       _paquetesInspeccionados++;
+      if (_paquetesInspeccionados % 3 == 0) {
+        verificarPermisoNotificaciones();
+      }
       notifyListeners();
 
       try {
@@ -53,7 +114,7 @@ class SecurityProvider extends ChangeNotifier {
 
           if (esCandidato) {
             final resultado =
-                await _aiService.analizarEntrada(texto, 'Interceptado en 2do Plano');
+                await _aiService.analizarEntrada(texto, 'Interceptado 2do Plano');
             _ultimoAnalisis = resultado;
             _historial.insert(0, resultado);
             await _guardarHistorial();
@@ -64,9 +125,7 @@ class SecurityProvider extends ChangeNotifier {
             notifyListeners();
           }
         }
-      } catch (_) {
-        // Ignorar si el navegador restringe lectura de portapapeles sin foco
-      }
+      } catch (_) {}
     });
   }
 
@@ -105,7 +164,7 @@ class SecurityProvider extends ChangeNotifier {
     _escaneando = true;
     notifyListeners();
 
-    await Future.delayed(const Duration(milliseconds: 750));
+    await Future.delayed(const Duration(milliseconds: 700));
 
     final resultado = await _aiService.analizarEntrada(texto, tipo);
     _ultimoAnalisis = resultado;
